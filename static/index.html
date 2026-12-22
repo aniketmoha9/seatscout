@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SeatScout — Real-Time Seat &amp; Price Automation</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <div>
+          <h1>SeatScout</h1>
+          <p class="subtitle">Real-time movie seat availability &amp; pricing for BookMyShow and District</p>
+        </div>
+      </div>
+      <div class="topbar-meta">
+        <span id="api-status" class="status-pill status-idle">Ready</span>
+      </div>
+    </header>
+
+    <section class="card search-card">
+      <form id="search-form" class="search-grid">
+        <div class="field">
+          <label for="movie-input">Movie Name</label>
+          <input
+            id="movie-input"
+            name="movie"
+            type="text"
+            placeholder="e.g. Dune: Part Three, Avengers: Doomsday"
+            required
+          />
+        </div>
+
+        <div class="field">
+          <label for="city-input">City</label>
+          <input
+            id="city-input"
+            name="city"
+            type="text"
+            list="city-options"
+            value="Bengaluru"
+            placeholder="e.g. Bengaluru, Mumbai, Delhi-NCR"
+            required
+          />
+          <datalist id="city-options"></datalist>
+        </div>
+
+        <div class="field">
+          <label for="date-input">Date</label>
+          <input id="date-input" name="date" type="date" required />
+        </div>
+
+        <div class="field">
+          <label for="platform-select">Platform</label>
+          <select id="platform-select" name="platform">
+            <option value="both" selected>Both (BookMyShow + District)</option>
+            <option value="bookmyshow">BookMyShow</option>
+            <option value="district">District</option>
+          </select>
+        </div>
+
+        <div class="field field-submit">
+          <button id="search-btn" type="submit" class="btn btn-primary">
+            Find Showtimes
+          </button>
+        </div>
+      </form>
+      <div id="search-feedback" class="feedback hidden"></div>
+    </section>
+
+    <section id="stage1-section" class="card hidden">
+      <div class="section-header">
+        <div>
+          <h2>1. Showtimes &amp; Filters</h2>
+          <p id="stage1-summary" class="muted"></p>
+        </div>
+        <div class="section-actions">
+          <button id="select-filtered-btn" type="button" class="btn btn-ghost">
+            Select All Filtered
+          </button>
+          <button id="clear-selection-btn" type="button" class="btn btn-ghost">
+            Clear Selection
+          </button>
+        </div>
+      </div>
+
+      <div class="filters-grid">
+        <div class="field">
+          <label for="filter-venue">Filter Theater / Venue</label>
+          <input id="filter-venue" type="text" placeholder="Type theater or mall name..." />
+        </div>
+
+        <div class="field">
+          <label for="filter-platform">Platform</label>
+          <select id="filter-platform">
+            <option value="all">All Platforms</option>
+            <option value="bookmyshow">BookMyShow</option>
+            <option value="district">District</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="filter-format">Format / Language</label>
+          <select id="filter-format">
+            <option value="all">All Formats &amp; Languages</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="filter-time">Time Window</label>
+          <select id="filter-time">
+            <option value="all">All Day</option>
+            <option value="morning">Morning (&lt; 12:00 PM)</option>
+            <option value="afternoon">Afternoon (12:00 PM – 4:59 PM)</option>
+            <option value="evening">Evening (5:00 PM – 8:59 PM)</option>
+            <option value="night">Night (9:00 PM+)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="fetch-bar">
+        <div class="fetch-options">
+          <span id="selection-count" class="badge">0 selected</span>
+          <label class="checkbox-inline">
+            <input id="include-seat-ids" type="checkbox" />
+            Include individual available seat IDs (e.g. E-01)
+          </label>
+        </div>
+        <button id="fetch-seats-btn" type="button" class="btn btn-accent">
+          Fetch Real-Time Seats &amp; Prices
+        </button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th class="col-check"><input id="header-check" type="checkbox" aria-label="Toggle all visible" /></th>
+              <th>Platform</th>
+              <th>Theater / Venue</th>
+              <th>Showtime</th>
+              <th>Language / Format</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="showtimes-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="stage2-section" class="card hidden">
+      <div class="section-header">
+        <div>
+          <h2>2. Real-Time Seat Availability &amp; Prices</h2>
+          <p id="stage2-summary" class="muted"></p>
+        </div>
+        <div class="view-tabs">
+          <button id="tab-table-btn" type="button" class="tab-btn active">Availability Table</button>
+          <button id="tab-json-btn" type="button" class="tab-btn">JSON Output</button>
+        </div>
+      </div>
+
+      <div id="availability-view" class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Platform</th>
+              <th>Theater &amp; Showtime</th>
+              <th>Price Range</th>
+              <th>Available / Total</th>
+              <th>Tier Breakdown (Price &amp; Seats)</th>
+            </tr>
+          </thead>
+          <tbody id="availability-tbody"></tbody>
+        </table>
+      </div>
+
+      <div id="json-view" class="json-panel hidden">
+        <div class="json-toolbar">
+          <span class="muted">Automation-ready JSON payload</span>
+          <div class="json-actions">
+            <button id="copy-json-btn" type="button" class="btn btn-ghost">Copy JSON</button>
+            <button id="download-json-btn" type="button" class="btn btn-ghost">Download .json</button>
+          </div>
+        </div>
+        <pre id="json-output"></pre>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
